@@ -198,4 +198,46 @@ describe('LanceDB index generations', () => {
       await rm(directory, { recursive: true, force: true });
     }
   });
+
+  it('preserves the active generation when publish is interrupted before completion', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'terminal-rag-lance-'));
+    try {
+      const store = makeIndexStore(directory);
+      await Effect.runPromise(store.publishGeneration(firstGeneration));
+
+      const controller = new AbortController();
+      controller.abort();
+      const interrupted = await Effect.runPromiseExit(
+        store.publishGeneration([
+          {
+            relativePath: 'replacement.md',
+            text: 'should not become active',
+            chunkOrdinal: 0,
+            vector: [1, 0],
+          },
+        ]),
+        { signal: controller.signal },
+      );
+
+      expect(Exit.isFailure(interrupted)).toBe(true);
+      if (Exit.isFailure(interrupted)) {
+        expect(Cause.hasInterruptsOnly(interrupted.cause)).toBe(true);
+      }
+
+      await expect(Effect.runPromise(makeIndexStore(directory).search([1, 0]))).resolves.toEqual([
+        {
+          text: 'a known fact',
+          sourcePath: 'notes/guide.md',
+          chunkOrdinal: 0,
+        },
+        {
+          text: 'another fact',
+          sourcePath: 'notes/other.txt',
+          chunkOrdinal: 0,
+        },
+      ]);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
 });

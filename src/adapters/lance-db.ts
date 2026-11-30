@@ -186,12 +186,37 @@ async function removeObsoleteGenerations(
   return warnings;
 }
 
+function throwIfAborted(signal: AbortSignal | undefined): void {
+  if (signal?.aborted) {
+    throw new DOMException('Index publish cancelled.', 'AbortError');
+  }
+}
+
+async function dropStagedGeneration(directory: string, tableName: string): Promise<void> {
+  let database: LanceConnection | undefined;
+  try {
+    database = await connectDatabase(directory);
+    await database.dropTable(tableName);
+  } catch {
+    // Best-effort cleanup of an unpublished staged generation.
+  } finally {
+    try {
+      database?.close();
+    } catch {
+      // Ignore close failures during abort cleanup.
+    }
+  }
+}
+
 async function publishGeneration(
   directory: string,
   chunks: ReadonlyArray<EmbeddedChunk>,
+  signal?: AbortSignal,
 ): Promise<PublishedGeneration> {
+  throwIfAborted(signal);
   const vectorDimensions = validateEmbeddedChunks(chunks);
   await mkdir(directory, { recursive: true });
+  throwIfAborted(signal);
 
   const manifestPath = join(directory, 'index.json');
   try {
@@ -209,10 +234,12 @@ async function publishGeneration(
     sourcePath: chunk.relativePath,
     chunkOrdinal: chunk.chunkOrdinal,
   }));
+  let stagedTableName: string | undefined = tableName;
   const database = await connectDatabase(directory);
   let table: LanceTable | undefined;
 
   try {
+    throwIfAborted(signal);
     table = await database.createTable(tableName, records);
     const rowCount = await table.countRows();
     if (rowCount !== chunks.length) {
@@ -223,6 +250,7 @@ async function publishGeneration(
     if (firstChunk === undefined) {
       throw new LanceDbIssue('invalid_embedding');
     }
+    throwIfAborted(signal);
     const verificationRows = await table
       .vectorSearch([...firstChunk.vector])
       .select(['text', 'sourcePath', 'chunkOrdinal', '_distance'])
@@ -232,24 +260,80 @@ async function publishGeneration(
       throw new LanceDbIssue('database_error');
     }
     Schema.decodeUnknownSync(SearchRowSchema)(verificationRows[0]);
-  } finally {
+  } catch (cause) {
     try {
       table?.close();
     } finally {
       database.close();
     }
+    if (signal?.aborted && stagedTableName !== undefined) {
+      await dropStagedGeneration(directory, stagedTableName);
+    }
+    throw cause;
   }
 
-  const manifest: IndexManifest = {
-    version: MANIFEST_VERSION,
-    tableName,
-    vectorDimensions,
-    chunkCount: chunks.length,
-  };
-  await writeManifestAtomically(directory, manifest);
+  try {
+    table?.close();
+  } finally {
+    database.close();
+  }
 
-  const cleanupWarnings = await removeObsoleteGenerations(directory, tableName);
-  return { chunkCount: chunks.length, cleanupWarnings };
+  try {
+    throwIfAborted(signal);
+    const manifest: IndexManifest = {
+      version: MANIFEST_VERSION,
+      tableName,
+      vectorDimensions,
+      chunkCount: chunks.length,
+    };
+    await writeManifestAtomically(directory, manifest);
+    stagedTableName = undefined;
+
+    throwIfAborted(signal);
+    const cleanupWarnings = await removeObsoleteGenerations(directory, tableName);
+    return { chunkCount: chunks.length, cleanupWarnings };
+  } catch (cause) {
+    if (signal?.aborted && stagedTableName !== undefined) {
+      await dropStagedGeneration(directory, stagedTableName);
+    }
+    throw cause;
+  }
+}
+
+function publishGenerationEffect(
+  directory: string,
+  chunks: ReadonlyArray<EmbeddedChunk>,
+): Effect.Effect<PublishedGeneration, IndexPersistenceFailure> {
+  return Effect.callback((resume, signal) => {
+    let interrupted = false;
+    const pending = publishGeneration(directory, chunks, signal).then(
+      (value) => {
+        if (!interrupted) {
+          resume(Effect.succeed(value));
+        }
+      },
+      (cause) => {
+        if (!interrupted) {
+          const failure = mapIndexFailure(cause);
+          resume(
+            Effect.fail(
+              failure instanceof IndexUnavailable
+                ? new IndexPersistenceFailure({ reason: 'database_error' })
+                : failure,
+            ),
+          );
+        }
+      },
+    );
+
+    return Effect.promise(async () => {
+      interrupted = true;
+      await pending.then(
+        () => undefined,
+        () => undefined,
+      );
+    });
+  });
 }
 
 async function searchIndex(
@@ -331,16 +415,7 @@ export function makeIndexStore(directory: string): IndexStoreApi {
           catch: () => new IndexPersistenceFailure({ reason: 'database_error' }),
         });
       }),
-    publishGeneration: (chunks) =>
-      Effect.tryPromise({
-        try: () => publishGeneration(directory, chunks),
-        catch: (cause) => {
-          const failure = mapIndexFailure(cause);
-          return failure instanceof IndexUnavailable
-            ? new IndexPersistenceFailure({ reason: 'database_error' })
-            : failure;
-        },
-      }),
+    publishGeneration: (chunks) => publishGenerationEffect(directory, chunks),
     search: (vector) =>
       Effect.tryPromise({
         try: () => searchIndex(directory, vector),

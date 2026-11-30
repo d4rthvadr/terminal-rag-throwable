@@ -184,6 +184,16 @@ describe('LanceDB index generations', () => {
     }
   });
 
+  it('requireIndexed fails before search when no generation has been published', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'terminal-rag-lance-'));
+    try {
+      const failure = await Effect.runPromiseExit(makeIndexStore(directory).requireIndexed());
+      expectTaggedFailure(failure, IndexUnavailable.name, 'not_ingested');
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
   it('rejects invalid vectors without replacing the active generation', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'terminal-rag-lance-'));
     try {

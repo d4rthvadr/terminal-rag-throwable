@@ -181,17 +181,17 @@ The Delivery Operator checks the record against the final diff and raw validatio
 - **Status:** Needs Verification — 2026-11-30
 - **Candidate:** `10b9060` on `feat/01-terminal-rag-mvp` (base `788b438`). Last behavior-changing commit: `571c66f` (F1 interrupt/publish fix). Later `10b9060` is docs-only (AGENT.md + RA runbook).
 - **Surfaces:** `package.json`, lockfile, tsconfig/eslint/prettier, `src/cli.ts`, `src/config.ts`, `src/runtime.ts`, `src/rag/*`, `src/adapters/*`, `test/*`, `.gitignore`, `README.md`, `AGENT.md`, `runtime-acceptance/`.
-- **Local checks (arm64 Node 24.22.3):** `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test` (35 passed), `pnpm build` — all green (as of post-F1 validation).
-- **Traceability:** AC-1…AC-8 covered by the ledger’s named unit tests under mocked provider / temp LanceDB. AC-9 satisfied for issue-owned RA-1…RA-3 on this candidate (see below); review findings F2–F4 still undisposed.
-- **Self-review:** nested `it.effect` fixed; LanceDB assertions inspect tagged failures; Vitest runs LanceDB files serially with a 20s timeout; x64 macOS Node remains an explicit unsupported path. Review finding F1 fixed in `571c66f`. Residual review findings F2–F4 still undisposed.
+- **Local checks (arm64 Node 24.22.3):** `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test` (37 passed), `pnpm build` — all green (as of post-F2–F4 validation; commit pending).
+- **Traceability:** AC-1…AC-8 covered by the ledger’s named unit tests under mocked provider / temp LanceDB. AC-9 pending RA rerun after F2–F4.
+- **Self-review:** Review findings F1–F4 fixed — F1 interrupt/publish; F2 `requireIndexed` before embed; F3 successful work preserved when lock release fails (stderr warning); F4 `streamAnswer` acquired in `acquireUseRelease` so cancel runs on failure/interrupt. No residual confirmed review findings.
 - **Runbook:** [`runtime-acceptance/01-feat-terminal-rag-mvp.md`](../runtime-acceptance/01-feat-terminal-rag-mvp.md)
 - **Boundary:** no publish, PR, merge, or auto-correct per Review Loop Contract until evidence is complete (or an explicit WIP draft is authorized).
 
 ### Runtime Acceptance
 
 - **Env:** Node.js v24.22.3 arm64; built local CLI; temporary fixture directory and temporary `.rag-data`; Cloudflare credentials supplied via process environment only (not recorded). Procedure: `runtime-acceptance/01-feat-terminal-rag-mvp.md`.
-- **RA-1 — Primary journey:** Pass — rerun after F1; ingest completed; answer streamed; Sources listed the correct relative path.
-- **RA-2 — Persistence and abstention:** Pass — fresh process retrieved the indexed fact; absent-fact question abstained rather than inventing.
-- **RA-3 — Provider failure:** Pass — invalid non-secret token → non-zero exit, sanitized stderr, no token/request content leaked.
-- **Cleanup:** confirm temporary fixture and temporary `.rag-data` removed after this rerun.
-- **Note:** Issue-owned RA-1…RA-3 are Pass for tip `10b9060` / behavior tip `571c66f`. Status remains Needs Verification while F2–F4 are undisposed (or explicitly deferred). Any later behavior-changing commit invalidates RA and requires a full rerun.
+- **RA-1 — Primary journey:** Stale — previously Pass on `10b9060` / `571c66f`; invalidated by F2–F4 behavior-changing fixes (uncommitted). Rerun required.
+- **RA-2 — Persistence and abstention:** Stale — invalidated by F2–F4. Rerun required.
+- **RA-3 — Provider failure:** Stale — invalidated by F2–F4. Rerun required.
+- **Cleanup:** prior cleanup complete; confirm again after the next RA pass.
+- **Note:** Status remains Needs Verification until RA-1…RA-3 are rerun against the post-F2–F4 revision.

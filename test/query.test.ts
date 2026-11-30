@@ -46,6 +46,7 @@ it.effect('streams a grounded answer before listing unique relative source paths
       }),
       Layer.succeed(IndexStore, {
         checkAvailable: () => Effect.void,
+        requireIndexed: () => Effect.void,
         publishGeneration: () => Effect.die('unused'),
         search: () =>
           Effect.succeed([
@@ -77,16 +78,21 @@ it.effect('streams a grounded answer before listing unique relative source paths
   }),
 );
 
-it.effect('does not request generation when the index is missing', () =>
+it.effect('does not request embedding or generation when the index is missing', () =>
   Effect.gen(function* () {
     const directory = yield* Effect.acquireRelease(
       Effect.promise(() => mkdtemp(join(tmpdir(), 'terminal-rag-query-'))),
       (path) => Effect.promise(() => rm(path, { recursive: true, force: true })),
     );
+    let embeddingRequested = false;
     let generationRequested = false;
     const layer = Layer.mergeAll(
       Layer.succeed(CloudflareAI, {
-        embedTexts: () => Effect.succeed([[1, 0]]),
+        embedTexts: () =>
+          Effect.sync(() => {
+            embeddingRequested = true;
+            return [[1, 0]];
+          }),
         streamAnswer: () =>
           Effect.sync(() => {
             generationRequested = true;
@@ -98,8 +104,9 @@ it.effect('does not request generation when the index is missing', () =>
       }),
       Layer.succeed(IndexStore, {
         checkAvailable: () => Effect.void,
+        requireIndexed: () => Effect.fail(new IndexUnavailable({ reason: 'not_ingested' })),
         publishGeneration: () => Effect.die('unused'),
-        search: () => Effect.fail(new IndexUnavailable({ reason: 'not_ingested' })),
+        search: () => Effect.die('search should not run'),
       }),
       Layer.succeed(IndexLock, makeIndexLock(directory)),
       Layer.succeed(TerminalOutput, {
@@ -112,6 +119,7 @@ it.effect('does not request generation when the index is missing', () =>
     );
 
     expect(result._tag).toBe('Failure');
+    expect(embeddingRequested).toBe(false);
     expect(generationRequested).toBe(false);
   }),
 );
@@ -136,6 +144,7 @@ it.effect('cancels the provider stream when terminal output fails', () =>
       }),
       Layer.succeed(IndexStore, {
         checkAvailable: () => Effect.void,
+        requireIndexed: () => Effect.void,
         publishGeneration: () => Effect.die('unused'),
         search: () =>
           Effect.succeed([{ text: 'reference', sourcePath: 'notes.md', chunkOrdinal: 0 }]),

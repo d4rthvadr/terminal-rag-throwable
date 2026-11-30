@@ -40,13 +40,13 @@ runtime-acceptance/01-feat-terminal-rag-mvp.md
 
 ### When to create or update
 
-| When | Action |
-|---|---|
-| Issue becomes Ready / implementation starts | Create the runbook if missing; copy RA scenarios from the issue into concrete commands |
-| RA plan in the issue changes | Update the runbook in the same change |
-| Operator runs or reruns an RA scenario | Keep steps accurate; record Pass/Fail only in the issue Completion Record (not secrets) |
-| Behavior-changing commit after a Pass | Mark prior RA evidence stale in the Completion Record; keep the runbook so the suite can be rerun |
-| Issue Done and branch merged | Runbook may remain as historical how-to; do not delete during the feature-branch lifecycle |
+| When                                        | Action                                                                                            |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Issue becomes Ready / implementation starts | Create the runbook if missing; copy RA scenarios from the issue into concrete commands            |
+| RA plan in the issue changes                | Update the runbook in the same change                                                             |
+| Operator runs or reruns an RA scenario      | Keep steps accurate; record Pass/Fail only in the issue Completion Record (not secrets)           |
+| Behavior-changing commit after a Pass       | Mark prior RA evidence stale in the Completion Record; keep the runbook so the suite can be rerun |
+| Issue Done and branch merged                | Runbook may remain as historical how-to; do not delete during the feature-branch lifecycle        |
 
 ### What belongs in a runbook
 

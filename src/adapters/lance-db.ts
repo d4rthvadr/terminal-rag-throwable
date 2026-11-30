@@ -45,6 +45,7 @@ export class IndexPersistenceFailure extends Data.TaggedError('IndexPersistenceF
 
 export interface IndexStoreApi {
   readonly checkAvailable: () => Effect.Effect<void, IndexPersistenceFailure>;
+  readonly requireIndexed: () => Effect.Effect<void, IndexPersistenceFailure | IndexUnavailable>;
   readonly publishGeneration: (
     chunks: ReadonlyArray<EmbeddedChunk>,
   ) => Effect.Effect<PublishedGeneration, IndexPersistenceFailure>;
@@ -414,6 +415,16 @@ export function makeIndexStore(directory: string): IndexStoreApi {
           },
           catch: () => new IndexPersistenceFailure({ reason: 'database_error' }),
         });
+      }),
+    requireIndexed: () =>
+      Effect.tryPromise({
+        try: async () => {
+          const manifest = await readManifest(join(directory, 'index.json'));
+          if (manifest.chunkCount <= 0) {
+            throw new LanceDbIssue('database_error', 'empty');
+          }
+        },
+        catch: mapIndexFailure,
       }),
     publishGeneration: (chunks) => publishGenerationEffect(directory, chunks),
     search: (vector) =>

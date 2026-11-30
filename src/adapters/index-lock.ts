@@ -1,6 +1,6 @@
 import { open, mkdir, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
-import { Context, Data, Effect, Layer } from 'effect';
+import { Context, Data, Effect, Exit, Layer } from 'effect';
 import type { FileHandle } from 'node:fs/promises';
 
 export class IndexLockFailure extends Data.TaggedError('IndexLockFailure')<{
@@ -58,7 +58,24 @@ export function makeIndexLock(directory: string): IndexLockApi {
     });
 
   return {
-    withLock: (operation) => Effect.acquireUseRelease(acquire, () => operation, release),
+    withLock: (operation) =>
+      Effect.acquireUseRelease(
+        acquire,
+        () => operation,
+        (handle, exit) =>
+          release(handle).pipe(
+            Effect.catch((error: IndexLockFailure) => {
+              if (Exit.isSuccess(exit) && error.reason === 'release_failed') {
+                return Effect.sync(() => {
+                  process.stderr.write(
+                    'The local index lock could not be released; inspect `.rag-data/index.lock`.\n',
+                  );
+                });
+              }
+              return Effect.fail(error);
+            }),
+          ),
+      ),
   };
 }
 

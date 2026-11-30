@@ -63,6 +63,7 @@ export function answerQuestion(
     yield* indexLock.withLock(
       Effect.gen(function* () {
         yield* indexStore.checkAvailable();
+        yield* indexStore.requireIndexed();
         const [questionVector] = yield* cloudflare.embedTexts([question]);
         if (questionVector === undefined) {
           return yield* Effect.fail(
@@ -72,15 +73,11 @@ export function answerQuestion(
 
         const matches = yield* indexStore.search(questionVector);
         const passages = matches.map(({ sourcePath, text }) => ({ sourcePath, text }));
-        const answer = yield* cloudflare.streamAnswer(
-          SYSTEM_INSTRUCTIONS,
-          buildPrompt(question, passages),
-        );
 
         yield* Effect.acquireUseRelease(
-          Effect.succeed(answer),
+          cloudflare.streamAnswer(SYSTEM_INSTRUCTIONS, buildPrompt(question, passages)),
           ({ stream }) => Stream.runForEach(stream, (token) => output.writeStdout(token)),
-          ({ cancel }, exit) => (Exit.isFailure(exit) ? Effect.sync(cancel) : Effect.void),
+          ({ cancel }, exit) => (Exit.isSuccess(exit) ? Effect.void : Effect.sync(cancel)),
         );
 
         const sourcePaths = [...new Set(matches.map((match) => match.sourcePath))];

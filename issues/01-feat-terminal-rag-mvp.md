@@ -1,6 +1,6 @@
 # Terminal RAG MVP
 
-Status: Ready
+Status: Needs Verification
 Type: Feature
 Severity: Low
 Rigor: Fast — a single-user local CLI with one explicit hosted inference boundary and a recoverable local index.
@@ -173,3 +173,22 @@ The Delivery Operator checks the record against the final diff and raw validatio
 - [Cloudflare GLM-4.7-Flash model](https://developers.cloudflare.com/workers-ai/models/glm-4.7-flash/) — selected streamed generation model.
 - [Cloudflare Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/) — usage and billing details.
 - [LanceDB JavaScript SDK](https://github.com/lancedb/lancedb/tree/main/nodejs) — local Node.js/TypeScript SDK.
+
+## Issue Completion Record (draft)
+
+- **Status:** Needs Verification — 2026-11-30
+- **Candidate:** uncommitted worktree on `feat/01-terminal-rag-mvp` (base `788b438`). No behavior-changing commit yet; RA evidence is provisional until recorded against a committed revision.
+- **Surfaces:** `package.json`, lockfile, tsconfig/eslint/prettier, `src/cli.ts`, `src/config.ts`, `src/runtime.ts`, `src/rag/*`, `src/adapters/*`, `test/*`, `.gitignore`, `README.md`.
+- **Local checks (arm64 Node 24.22.3):** `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test` (34 passed), `pnpm build` — all green (as of prior local validation).
+- **Traceability:** AC-1…AC-8 covered by the ledger’s named unit tests under mocked provider / temp LanceDB. AC-9 partially underway via Runtime Acceptance below.
+- **Self-review:** nested `it.effect` fixed; LanceDB assertions inspect tagged failures; Vitest runs LanceDB files serially with a 20s timeout; x64 macOS Node remains an explicit unsupported path. Open review finding F1 (interrupt vs publish race) not yet disposed. Residual risk: RA-2/RA-3 and F1 still open.
+- **Boundary:** no publish, PR, merge, or auto-correct per Review Loop Contract until evidence is complete (or an explicit WIP draft is authorized).
+
+### Runtime Acceptance
+
+- **Env:** Node.js v24.22.3 arm64; built local CLI; temporary fixture directory and temporary `.rag-data`; Cloudflare credentials supplied via process environment only (not recorded).
+- **RA-1 — Primary journey:** Pass — ingest of synthetic fixture completed; answer streamed for a question whose answer appears in a fixture passage; final output listed the correct relative source path.
+- **RA-2 — Persistence and abstention:** Pending
+- **RA-3 — Provider failure:** Pending
+- **Cleanup:** operator-managed temp fixture / temp index (confirm removed after RA-2/RA-3).
+- **Note:** Because the candidate is still uncommitted, rerun RA-1 after the behavior-changing commit (and after any F1 fix) before treating AC-9 as verified.

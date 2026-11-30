@@ -138,6 +138,8 @@ Implement and validate on `feat/01-terminal-rag-mvp`, based on `main`, in a dedi
 
 The issue changes observable CLI behavior and calls a real hosted model, so Runtime Acceptance is required. There is no preview or staging environment for this standalone CLI.
 
+**Operator runbook (living for this branch):** [`runtime-acceptance/01-feat-terminal-rag-mvp.md`](../runtime-acceptance/01-feat-terminal-rag-mvp.md). Agents must create/maintain that file per [`AGENT.md`](../AGENT.md). Pass/Fail stays in this issue’s Completion Record.
+
 Use Node.js 24, the built local CLI, a temporary fixture directory, and a temporary `.rag-data` location. Supply `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` through the process environment only. The fixture must contain synthetic, non-personal `.md` and `.txt` files with a few distinctive facts and one absent fact. Do not record credentials, full prompts, document bodies, or unredacted logs.
 
 1. **RA-1 — Primary journey:** Build the exact candidate; ingest the fixture; run a question whose answer is stated in one fixture passage. Confirm ingestion completes, the answer appears incrementally before generation finishes, and the final output lists the correct relative source path.

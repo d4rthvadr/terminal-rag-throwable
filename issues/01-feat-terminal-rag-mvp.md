@@ -177,18 +177,18 @@ The Delivery Operator checks the record against the final diff and raw validatio
 ## Issue Completion Record (draft)
 
 - **Status:** Needs Verification — 2026-11-30
-- **Candidate:** uncommitted worktree on `feat/01-terminal-rag-mvp` (base `788b438`). No behavior-changing commit yet; RA evidence is provisional until recorded against a committed revision.
+- **Candidate:** `eb0a0da` on `feat/01-terminal-rag-mvp` (base `788b438`). Behavior-changing product tip: `af87648` (later commits are tests/docs/issue record only).
 - **Surfaces:** `package.json`, lockfile, tsconfig/eslint/prettier, `src/cli.ts`, `src/config.ts`, `src/runtime.ts`, `src/rag/*`, `src/adapters/*`, `test/*`, `.gitignore`, `README.md`.
 - **Local checks (arm64 Node 24.22.3):** `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test` (34 passed), `pnpm build` — all green (as of prior local validation).
 - **Traceability:** AC-1…AC-8 covered by the ledger’s named unit tests under mocked provider / temp LanceDB. AC-9 partially underway via Runtime Acceptance below.
-- **Self-review:** nested `it.effect` fixed; LanceDB assertions inspect tagged failures; Vitest runs LanceDB files serially with a 20s timeout; x64 macOS Node remains an explicit unsupported path. Open review finding F1 (interrupt vs publish race) not yet disposed. Residual risk: RA-2/RA-3 and F1 still open.
+- **Self-review:** nested `it.effect` fixed; LanceDB assertions inspect tagged failures; Vitest runs LanceDB files serially with a 20s timeout; x64 macOS Node remains an explicit unsupported path. Open review finding F1 (interrupt vs publish race) not yet disposed. Residual risk: F1 still open.
 - **Boundary:** no publish, PR, merge, or auto-correct per Review Loop Contract until evidence is complete (or an explicit WIP draft is authorized).
 
 ### Runtime Acceptance
 
 - **Env:** Node.js v24.22.3 arm64; built local CLI; temporary fixture directory and temporary `.rag-data`; Cloudflare credentials supplied via process environment only (not recorded).
 - **RA-1 — Primary journey:** Pass — ingest of synthetic fixture completed; answer streamed for a question whose answer appears in a fixture passage; final output listed the correct relative source path.
-- **RA-2 — Persistence and abstention:** Pending
-- **RA-3 — Provider failure:** Pending
-- **Cleanup:** operator-managed temp fixture / temp index (confirm removed after RA-2/RA-3).
-- **Note:** Because the candidate is still uncommitted, rerun RA-1 after the behavior-changing commit (and after any F1 fix) before treating AC-9 as verified.
+- **RA-2 — Persistence and abstention:** Pass — fresh CLI process retrieved the same indexed fact; absent-fact question produced an insufficient-evidence / abstention-style response rather than an invented fact.
+- **RA-3 — Provider failure:** Pass — invalid non-secret test token produced a non-zero exit and a sanitized authentication/provider failure on stderr without printing the token or request content.
+- **Cleanup:** complete — temporary fixture and temporary `.rag-data` removed.
+- **Note:** Issue-owned RA-1…RA-3 are Pass for candidate tip `eb0a0da` / product tip `af87648`. Any later behavior-changing commit (including an F1 fix) invalidates these scenarios and requires a full RA rerun before AC-9 stays verified. Status remains Needs Verification while F1 is undisposed.

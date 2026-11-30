@@ -18,33 +18,60 @@ export function makeTerminalOutput(stream: NodeJS.WriteStream): TerminalOutputAp
       Effect.tryPromise({
         try: (signal) =>
           new Promise<void>((resolve, reject) => {
-            const cleanup = () => {
+            let settled = false;
+
+            const absorbFollowUpStreamError = () => {
+              // Node may emit 'error' after a failed write callback. Keep a listener
+              // long enough to prevent an unhandled error from crashing the process.
+              stream.once('error', () => undefined);
+            };
+
+            const finish = (outcome: () => void) => {
+              if (settled) {
+                return;
+              }
+              settled = true;
               signal.removeEventListener('abort', onAbort);
               stream.removeListener('error', onError);
+              outcome();
             };
+
             const onAbort = () => {
-              cleanup();
-              reject(new Error('Output interrupted.'));
+              absorbFollowUpStreamError();
+              finish(() => {
+                reject(new Error('Output interrupted.'));
+              });
             };
-            const onError = () => {
-              cleanup();
-              reject(new Error('Output stream failed.'));
+
+            const onError = (cause: Error) => {
+              finish(() => {
+                reject(cause);
+              });
             };
 
             signal.addEventListener('abort', onAbort, { once: true });
-            stream.once('error', onError);
+            stream.on('error', onError);
             try {
               stream.write(text, (cause) => {
-                cleanup();
                 if (cause !== null && cause !== undefined) {
-                  reject(cause);
-                } else {
-                  resolve();
+                  stream.removeListener('error', onError);
+                  absorbFollowUpStreamError();
+                  finish(() => {
+                    reject(cause);
+                  });
+                  return;
                 }
+
+                finish(() => {
+                  resolve();
+                });
               });
             } catch (cause) {
-              cleanup();
-              reject(cause);
+              stream.removeListener('error', onError);
+              absorbFollowUpStreamError();
+              finish(() => {
+                reject(cause instanceof Error ? cause : new Error(String(cause)));
+              });
             }
           }),
         catch: () => new TerminalWriteFailure({ stream: 'stdout' }),

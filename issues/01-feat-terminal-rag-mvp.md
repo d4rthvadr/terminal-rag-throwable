@@ -1,6 +1,6 @@
 # Terminal RAG MVP
 
-Status: Needs Verification
+Status: Done
 Type: Feature
 Severity: Low
 Rigor: Fast — a single-user local CLI with one explicit hosted inference boundary and a recoverable local index.
@@ -176,22 +176,22 @@ The Delivery Operator checks the record against the final diff and raw validatio
 - [Cloudflare Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/) — usage and billing details.
 - [LanceDB JavaScript SDK](https://github.com/lancedb/lancedb/tree/main/nodejs) — local Node.js/TypeScript SDK.
 
-## Issue Completion Record (draft)
+## Issue Completion Record
 
-- **Status:** Needs Verification — 2026-11-30
-- **Candidate:** `a948cf8` on `feat/01-terminal-rag-mvp` (base `788b438`), plus uncommitted CR1 terminal-output fix. Last behavior-changing product tip before CR1: `a948cf8` (F2–F4).
+- **Status:** Done — 2026-11-30
+- **Candidate / last behavior-changing reviewed commit:** `09fe018` on `feat/01-terminal-rag-mvp` (base `788b438`). Includes F1–F4 and CodeRabbit CR1 fixes.
 - **Surfaces:** `package.json`, lockfile, tsconfig/eslint/prettier, `src/cli.ts`, `src/config.ts`, `src/runtime.ts`, `src/rag/*`, `src/adapters/*`, `test/*`, `.gitignore`, `README.md`, `AGENT.md`, `runtime-acceptance/`.
-- **Local checks (arm64 Node 24.22.3):** `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test` (39 passed), `pnpm build` — verify after CR1 commit.
-- **Traceability:** AC-1…AC-8 covered by the ledger’s named unit tests under mocked provider / temp LanceDB. AC-9 pending RA rerun after F2–F4 / CR1.
-- **Self-review:** Review findings F1–F4 fixed. CodeRabbit CR1 fixed — absorb follow-up stdout `'error'` after a failed write callback so the process maps to `TerminalWriteFailure` instead of crashing; regression in `test/terminal-output.test.ts`. Residual: document-reader TOCTOU (difficult, local single-user) still deferred.
+- **Local checks (arm64 Node 24.22.3):** `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test` (39 passed), `pnpm build` — green as of post-CR1 validation.
+- **Traceability:** AC-1…AC-8 covered by the ledger’s named unit tests under mocked provider / temp LanceDB. AC-9 satisfied by RA-1…RA-3 Pass on `09fe018` below.
+- **Self-review:** Review findings F1–F4 fixed. CodeRabbit CR1 fixed (`test/terminal-output.test.ts`). Residual deferred: document-reader TOCTOU under concurrent writers in the ingest tree (difficult; local single-user CLI).
 - **Runbook:** [`runtime-acceptance/01-feat-terminal-rag-mvp.md`](../runtime-acceptance/01-feat-terminal-rag-mvp.md)
-- **Boundary:** no publish, PR, merge, or auto-correct per Review Loop Contract until evidence is complete (or an explicit WIP draft is authorized).
+- **Boundary:** issue evidence complete for Done; PR publish/merge remain human-gated unless explicitly authorized.
 
 ### Runtime Acceptance
 
 - **Env:** Node.js v24.22.3 arm64; built local CLI; temporary fixture directory and temporary `.rag-data`; Cloudflare credentials supplied via process environment only (not recorded). Procedure: `runtime-acceptance/01-feat-terminal-rag-mvp.md`.
-- **RA-1 — Primary journey:** Stale — rerun required after F2–F4 / CR1 behavior-changing fixes.
-- **RA-2 — Persistence and abstention:** Stale — rerun required.
-- **RA-3 — Provider failure:** Stale — rerun required.
-- **Cleanup:** prior cleanup complete; confirm again after the next RA pass.
-- **Note:** Status remains Needs Verification until RA-1…RA-3 are rerun against the post-CR1 revision.
+- **RA-1 — Primary journey:** Pass — ingest completed; answer streamed; Sources listed the correct relative path.
+- **RA-2 — Persistence and abstention:** Pass — fresh process retrieved the indexed fact; absent-fact question abstained rather than inventing.
+- **RA-3 — Provider failure:** Pass — invalid non-secret token → non-zero exit, sanitized stderr, no token/request content leaked.
+- **Cleanup:** confirm temporary fixture and temporary `.rag-data` removed after this rerun.
+- **Note:** Issue-owned RA-1…RA-3 are Pass for tip `09fe018`. Any later behavior-changing commit invalidates RA and requires a full rerun.

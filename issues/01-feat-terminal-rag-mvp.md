@@ -154,7 +154,14 @@ Not applicable: this is a terminal-only CLI with no visual interface or authorit
 
 ## Review Loop Contract
 
-This is backlog work, not an `$issue-delivery` authorization. After implementation, provide the candidate diff, test outcomes, Runtime Acceptance evidence, and residual risks for human review. Automatic corrections, PR publication, merge, deployment, and release are disabled. The user decides whether findings authorize changes. After an authorized correction, rerun every invalidated test and Runtime Acceptance scenario and update the review against the current candidate. Escalate material scope or contract changes through this issue before continuing.
+**Active authorization (2026-11-30):** `$pr-review-and-fix` on PR #1 (`feat/01-terminal-rag-mvp` → `main`, head `bc96df0`). Automatic independent review, in-scope correction, push to the existing PR branch, CI follow-through, and verified merge are allowed. Deployment/release remain out of scope for this local CLI.
+
+- Only `AUTO_CORRECT` criteria permit correction without adjudication (CONFIRMED; one clear in-scope fix; preserves architecture/contracts/AC/proof; no material product/security/dependency choice).
+- Material intent, architecture, contract, or security-policy choices use `USER_DECISION`. Eligible out-of-scope confirmed findings may use `DEFER_FOLLOW_UP` under the Follow-Up Inbox contract.
+- Every correction requires affected proof and an updated independent verdict; full re-review for broad/uncertain impact. Two unsuccessful correction cycles for the same root cause escalate to `USER_DECISION`.
+- Completion: verified merge of the exact reviewed head with selective post-merge `human-review:pending` tracking already enrolled; no deployment step.
+
+Prior backlog note (superseded for this PR execution): automatic corrections, PR publication, and merge were disabled until the user authorized publication and `/pr-review-and-fix`.
 
 ## Completion Requirements
 

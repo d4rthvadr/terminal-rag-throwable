@@ -1,6 +1,6 @@
 # Terminal RAG MVP
 
-Status: Done
+Status: Needs Verification
 Type: Feature
 Severity: Low
 Rigor: Fast — a single-user local CLI with one explicit hosted inference boundary and a recoverable local index.
@@ -185,8 +185,8 @@ The Delivery Operator checks the record against the final diff and raw validatio
 
 ## Issue Completion Record
 
-- **Status:** Done — 2026-11-30
-- **Candidate / last behavior-changing reviewed commit:** `09fe018` on `feat/01-terminal-rag-mvp` (base `788b438`). Includes F1–F4 and CodeRabbit CR1 fixes.
+- **Status:** Needs Verification — 2026-12-01. Publish-cancel rollback changed ingest behavior after the RA pass, so RA-1…RA-3 on `09fe018` are stale until rerun.
+- **Candidate / last behavior-changing reviewed commit:** `03195f2` on `feat/01-terminal-rag-mvp` (base `788b438`). Prior fixes F1–F4 and CodeRabbit CR1 remain. Independent review finding `publish-on-cancel` is fixed in `03195f2`; current-head re-review is still required.
 - **Surfaces:** `package.json`, lockfile, tsconfig/eslint/prettier, `src/cli.ts`, `src/config.ts`, `src/runtime.ts`, `src/rag/*`, `src/adapters/*`, `test/*`, `.gitignore`, `README.md`, `AGENT.md`, `runtime-acceptance/`.
 - **Local checks (arm64 Node 24.22.3):** `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test` (39 passed), `pnpm build` — green as of post-CR1 validation.
 - **Traceability:** AC-1…AC-8 covered by the ledger’s named unit tests under mocked provider / temp LanceDB. AC-9 satisfied by RA-1…RA-3 Pass on `09fe018` below.
@@ -201,4 +201,4 @@ The Delivery Operator checks the record against the final diff and raw validatio
 - **RA-2 — Persistence and abstention:** Pass — fresh process retrieved the indexed fact; absent-fact question abstained rather than inventing.
 - **RA-3 — Provider failure:** Pass — invalid non-secret token → non-zero exit, sanitized stderr, no token/request content leaked.
 - **Cleanup:** confirm temporary fixture and temporary `.rag-data` removed after this rerun.
-- **Note:** Issue-owned RA-1…RA-3 are Pass for tip `09fe018`. Any later behavior-changing commit invalidates RA and requires a full rerun.
+- **Note:** RA-1…RA-3 passed on `09fe018` and are stale after `03195f2`. Rerun all three against `03195f2` before returning to Done.

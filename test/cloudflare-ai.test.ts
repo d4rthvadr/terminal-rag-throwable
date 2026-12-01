@@ -1,5 +1,30 @@
-import { describe, expect, it } from 'vitest';
-import { mapProviderFailure, validateEmbeddingResponse } from '../src/adapters/cloudflare-ai.js';
+import { Effect } from 'effect';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  makeCloudflareAI,
+  mapProviderFailure,
+  validateEmbeddingResponse,
+} from '../src/adapters/cloudflare-ai.js';
+
+const streamTextMock = vi.hoisted(() =>
+  vi.fn(() => ({
+    textStream: (async function* () {
+      yield 'ok';
+    })(),
+  })),
+);
+
+vi.mock('ai', () => ({
+  embedMany: vi.fn(),
+  streamText: streamTextMock,
+}));
+
+vi.mock('agents/models/ai-sdk', () => ({
+  createAI: () => ({
+    languageModel: () => ({}),
+    embedding: () => ({}),
+  }),
+}));
 
 describe('validateEmbeddingResponse', () => {
   it('accepts finite, non-empty vectors with consistent dimensions and count', () => {
@@ -37,6 +62,29 @@ describe('validateEmbeddingResponse', () => {
         JSON.stringify(mapProviderFailure(new Error('private response body'), 'generation')),
       ).not.toContain('private response body');
     });
+  });
+
+  it('passes a silent streamText error handler so provider payloads are not logged', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const ai = makeCloudflareAI({ accountId: 'account-id', apiToken: 'token' });
+      await Effect.runPromise(ai.streamAnswer('system', 'secret question'));
+      const call = streamTextMock.mock.calls[0] as unknown as
+        [options: { onError?: (event: { error: unknown }) => void }] | undefined;
+      const options = call?.[0];
+      expect(options?.onError).toEqual(expect.any(Function));
+
+      options?.onError?.({
+        error: Object.assign(new Error('secret question'), {
+          responseBody: 'raw provider body',
+          url: 'https://api.cloudflare.com/client/v4/accounts/account-id/ai',
+        }),
+      });
+
+      expect(consoleError).not.toHaveBeenCalled();
+    } finally {
+      consoleError.mockRestore();
+    }
   });
 
   it.each([

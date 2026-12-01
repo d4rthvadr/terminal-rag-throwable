@@ -43,7 +43,13 @@ describe('IndexLock', () => {
   it('preserves a successful result when lock release fails after the critical section', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'terminal-rag-lock-'));
     const lock = makeIndexLock(directory);
-    const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    const stderr = vi
+      .spyOn(process.stderr, 'write')
+      .mockImplementation((chunk, encoding, callback) => {
+        const done = typeof encoding === 'function' ? encoding : callback;
+        done?.(null);
+        return true;
+      });
 
     try {
       const result = await Effect.runPromise(
@@ -59,6 +65,46 @@ describe('IndexLock', () => {
       expect(result).toBe('published');
       expect(stderr.mock.calls.map((call) => String(call[0])).join('')).toContain('index.lock');
     } finally {
+      stderr.mockRestore();
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps a successful result when the lock warning cannot be written', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'terminal-rag-lock-'));
+    const lock = makeIndexLock(directory);
+    const unhandled: unknown[] = [];
+    const onUnhandled = (error: unknown) => {
+      unhandled.push(error);
+    };
+    process.on('uncaughtException', onUnhandled);
+    const stderr = vi
+      .spyOn(process.stderr, 'write')
+      .mockImplementation((chunk, encoding, callback) => {
+        const done = typeof encoding === 'function' ? encoding : callback;
+        const error = Object.assign(new Error('write EPIPE'), { code: 'EPIPE' });
+        queueMicrotask(() => {
+          done?.(error);
+          process.stderr.emit('error', error);
+        });
+        return true;
+      });
+
+    try {
+      const result = await Effect.runPromise(
+        lock.withLock(
+          Effect.gen(function* () {
+            yield* Effect.tryPromise(() => rm(join(directory, 'index.lock')));
+            return 'published';
+          }),
+        ),
+      );
+
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(result).toBe('published');
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off('uncaughtException', onUnhandled);
       stderr.mockRestore();
       await rm(directory, { recursive: true, force: true });
     }

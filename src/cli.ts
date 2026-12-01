@@ -4,6 +4,7 @@ import { Cause, Effect, Exit, Match, Schema } from 'effect';
 import { loadConfig } from './config.js';
 import type { ConfigurationFailure } from './config.js';
 import type { ProviderFailure } from './adapters/cloudflare-ai.js';
+import { absorbStreamWrite } from './adapters/terminal-output.js';
 import type { DocumentReadFailure } from './rag/document-reader.js';
 import type { RebuildIndexFailure } from './rag/ingest.js';
 import type { AnswerQuestionFailure } from './rag/query.js';
@@ -190,16 +191,31 @@ export async function main(
         runIngestCommand(command.directory, configExit.value, indexDirectory),
         { signal: controller.signal },
       );
-      reportExit(exit, ({ documentCount, chunkCount, cleanupWarnings }) => {
-        process.stdout.write(
+      if (Exit.isFailure(exit)) {
+        reportCause(exit.cause);
+        return;
+      }
+
+      const { documentCount, chunkCount, cleanupWarnings } = exit.value;
+      try {
+        await absorbStreamWrite(
+          process.stdout,
           `Indexed ${documentCount} document${documentCount === 1 ? '' : 's'} into ${chunkCount} chunk${chunkCount === 1 ? '' : 's'}.\n`,
         );
-        if (cleanupWarnings > 0) {
-          process.stderr.write(
-            'The new index is active, but some obsolete generation data could not be cleaned up.\n',
-          );
-        }
-      });
+      } catch {
+        process.exitCode = 1;
+        await absorbStreamWrite(
+          process.stderr,
+          'Could not write the ingest summary to standard output.\n',
+        ).catch(() => undefined);
+        return;
+      }
+      if (cleanupWarnings > 0) {
+        await absorbStreamWrite(
+          process.stderr,
+          'The new index is active, but some obsolete generation data could not be cleaned up.\n',
+        ).catch(() => undefined);
+      }
       return;
     }
 

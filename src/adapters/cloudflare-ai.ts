@@ -142,6 +142,8 @@ export function makeCloudflareAI(config: CloudflareConfig): CloudflareAIApi {
               maxRetries: 0,
               timeout: GENERATION_TIMEOUT_MS,
               abortSignal,
+              // The SDK otherwise logs the full provider error, including the prompt and account URL.
+              onError: () => undefined,
             });
 
             return {

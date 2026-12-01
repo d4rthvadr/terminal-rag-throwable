@@ -2,6 +2,7 @@ import { open, mkdir, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Context, Data, Effect, Exit, Layer } from 'effect';
 import type { FileHandle } from 'node:fs/promises';
+import { absorbStreamWrite } from './terminal-output.js';
 
 export class IndexLockFailure extends Data.TaggedError('IndexLockFailure')<{
   readonly reason: 'already_locked' | 'filesystem_error' | 'release_failed';
@@ -66,11 +67,15 @@ export function makeIndexLock(directory: string): IndexLockApi {
           release(handle).pipe(
             Effect.catch((error: IndexLockFailure) => {
               if (Exit.isSuccess(exit) && error.reason === 'release_failed') {
-                return Effect.sync(() => {
-                  process.stderr.write(
+                return Effect.promise(() =>
+                  absorbStreamWrite(
+                    process.stderr,
                     'The local index lock could not be released; inspect `.rag-data/index.lock`.\n',
-                  );
-                });
+                  ).then(
+                    () => undefined,
+                    () => undefined,
+                  ),
+                );
               }
               return Effect.fail(error);
             }),

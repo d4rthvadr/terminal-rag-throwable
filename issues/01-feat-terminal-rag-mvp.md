@@ -1,6 +1,6 @@
 # Terminal RAG MVP
 
-Status: Ready
+Status: Done
 Type: Feature
 Severity: Low
 Rigor: Fast — a single-user local CLI with one explicit hosted inference boundary and a recoverable local index.
@@ -138,6 +138,8 @@ Implement and validate on `feat/01-terminal-rag-mvp`, based on `main`, in a dedi
 
 The issue changes observable CLI behavior and calls a real hosted model, so Runtime Acceptance is required. There is no preview or staging environment for this standalone CLI.
 
+**Operator runbook (living for this branch):** [`runtime-acceptance/01-feat-terminal-rag-mvp.md`](../runtime-acceptance/01-feat-terminal-rag-mvp.md). Agents must create/maintain that file per [`AGENT.md`](../AGENT.md). Pass/Fail stays in this issue’s Completion Record.
+
 Use Node.js 24, the built local CLI, a temporary fixture directory, and a temporary `.rag-data` location. Supply `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` through the process environment only. The fixture must contain synthetic, non-personal `.md` and `.txt` files with a few distinctive facts and one absent fact. Do not record credentials, full prompts, document bodies, or unredacted logs.
 
 1. **RA-1 — Primary journey:** Build the exact candidate; ingest the fixture; run a question whose answer is stated in one fixture passage. Confirm ingestion completes, the answer appears incrementally before generation finishes, and the final output lists the correct relative source path.
@@ -152,7 +154,14 @@ Not applicable: this is a terminal-only CLI with no visual interface or authorit
 
 ## Review Loop Contract
 
-This is backlog work, not an `$issue-delivery` authorization. After implementation, provide the candidate diff, test outcomes, Runtime Acceptance evidence, and residual risks for human review. Automatic corrections, PR publication, merge, deployment, and release are disabled. The user decides whether findings authorize changes. After an authorized correction, rerun every invalidated test and Runtime Acceptance scenario and update the review against the current candidate. Escalate material scope or contract changes through this issue before continuing.
+**Active authorization (2026-11-30):** `$pr-review-and-fix` on PR #1 (`feat/01-terminal-rag-mvp` → `main`, head `bc96df0`). Automatic independent review, in-scope correction, push to the existing PR branch, CI follow-through, and verified merge are allowed. Deployment/release remain out of scope for this local CLI.
+
+- Only `AUTO_CORRECT` criteria permit correction without adjudication (CONFIRMED; one clear in-scope fix; preserves architecture/contracts/AC/proof; no material product/security/dependency choice).
+- Material intent, architecture, contract, or security-policy choices use `USER_DECISION`. Eligible out-of-scope confirmed findings may use `DEFER_FOLLOW_UP` under the Follow-Up Inbox contract.
+- Every correction requires affected proof and an updated independent verdict; full re-review for broad/uncertain impact. Two unsuccessful correction cycles for the same root cause escalate to `USER_DECISION`.
+- Completion: verified merge of the exact reviewed head with selective post-merge `human-review:pending` tracking already enrolled; no deployment step.
+
+Prior backlog note (superseded for this PR execution): automatic corrections, PR publication, and merge were disabled until the user authorized publication and `/pr-review-and-fix`.
 
 ## Completion Requirements
 
@@ -173,3 +182,23 @@ The Delivery Operator checks the record against the final diff and raw validatio
 - [Cloudflare GLM-4.7-Flash model](https://developers.cloudflare.com/workers-ai/models/glm-4.7-flash/) — selected streamed generation model.
 - [Cloudflare Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/) — usage and billing details.
 - [LanceDB JavaScript SDK](https://github.com/lancedb/lancedb/tree/main/nodejs) — local Node.js/TypeScript SDK.
+
+## Issue Completion Record
+
+- **Status:** Done — 2026-12-01
+- **Candidate / last behavior-changing reviewed commit:** `b799581` on `feat/01-terminal-rag-mvp` (base `788b438`). Includes `03195f2` (publish-cancel rollback) and `b799581` (silent generation `onError`, absorbed ingest/lock writes). Independent review of both fixes was clean. Later commits through this record are issue text only.
+- **Surfaces:** `package.json`, lockfile, tsconfig/eslint/prettier, `src/cli.ts`, `src/config.ts`, `src/runtime.ts`, `src/rag/*`, `src/adapters/*`, `test/*`, `.gitignore`, `README.md`, `AGENT.md`, `runtime-acceptance/`.
+- **Local checks (arm64 Node 24.22.3):** `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test` (42 passed), `pnpm build` — green on `b799581`.
+- **Traceability:** AC-1…AC-8 covered by the ledger’s named unit tests under mocked provider / temp LanceDB. AC-9 satisfied by RA-1…RA-3 Pass on `b799581` below.
+- **Self-review:** Review findings F1–F4 fixed. CodeRabbit CR1 fixed (`test/terminal-output.test.ts`). Residual deferred: document-reader TOCTOU under concurrent writers in the ingest tree (difficult; local single-user CLI).
+- **Runbook:** [`runtime-acceptance/01-feat-terminal-rag-mvp.md`](../runtime-acceptance/01-feat-terminal-rag-mvp.md)
+- **Boundary:** issue evidence is complete for Done. Merge of PR #1 is the remaining delivery step. Post-merge human review stays enrolled.
+
+### Runtime Acceptance
+
+- **Env:** Node.js v24.22.3 arm64; built local CLI; temporary fixture directory and temporary `.rag-data`; Cloudflare credentials supplied via process environment only (not recorded). Procedure: `runtime-acceptance/01-feat-terminal-rag-mvp.md`.
+- **RA-1 — Primary journey:** Pass — ingest completed; answer streamed; Sources listed the correct relative path.
+- **RA-2 — Persistence and abstention:** Pass — fresh process retrieved the indexed fact; absent-fact question abstained rather than inventing.
+- **RA-3 — Provider failure:** Pass — invalid non-secret token → non-zero exit, sanitized stderr, no token/request content leaked.
+- **Cleanup:** confirm temporary fixture and temporary `.rag-data` removed after this rerun.
+- **Note:** Operator reported RA-1…RA-3 Pass on `b799581` on 2026-12-01. The earlier pass on `09fe018` is superseded. Any later behavior-changing commit invalidates this pass.

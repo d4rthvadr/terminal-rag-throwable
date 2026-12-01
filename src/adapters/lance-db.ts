@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, open, readFile, rename } from 'node:fs/promises';
+import { mkdir, open, readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Connection as LanceConnection, Table as LanceTable } from '@lancedb/lancedb';
 import { Context, Data, Effect, Layer, Schema } from 'effect';
@@ -111,17 +111,7 @@ function validateEmbeddedChunks(chunks: ReadonlyArray<EmbeddedChunk>): number {
   return dimensions;
 }
 
-async function readManifest(manifestPath: string): Promise<IndexManifest> {
-  let contents: string;
-  try {
-    contents = await readFile(manifestPath, 'utf8');
-  } catch (cause) {
-    if (typeof cause === 'object' && cause !== null && 'code' in cause && cause.code === 'ENOENT') {
-      throw new LanceDbIssue('database_error', 'not_ingested');
-    }
-    throw new LanceDbIssue('database_error');
-  }
-
+function parseManifest(contents: string): IndexManifest {
   let decodedManifest: IndexManifest;
   try {
     const parsed: unknown = JSON.parse(contents);
@@ -144,7 +134,25 @@ async function readManifest(manifestPath: string): Promise<IndexManifest> {
   return decodedManifest;
 }
 
-async function writeManifestAtomically(directory: string, manifest: IndexManifest): Promise<void> {
+async function readManifest(manifestPath: string): Promise<IndexManifest> {
+  let contents: string;
+  try {
+    contents = await readFile(manifestPath, 'utf8');
+  } catch (cause) {
+    if (typeof cause === 'object' && cause !== null && 'code' in cause && cause.code === 'ENOENT') {
+      throw new LanceDbIssue('database_error', 'not_ingested');
+    }
+    throw new LanceDbIssue('database_error');
+  }
+
+  return parseManifest(contents);
+}
+
+async function writeManifestAtomically(
+  directory: string,
+  manifest: IndexManifest,
+  signal?: AbortSignal,
+): Promise<void> {
   const manifestPath = join(directory, 'index.json');
   const temporaryPath = join(directory, `.index-${randomUUID()}.tmp`);
   const handle = await open(temporaryPath, 'wx', 0o600);
@@ -155,6 +163,32 @@ async function writeManifestAtomically(directory: string, manifest: IndexManifes
     await handle.close();
   }
 
+  if (signal?.aborted) {
+    await rm(temporaryPath, { force: true });
+    throwIfAborted(signal);
+  }
+
+  await rename(temporaryPath, manifestPath);
+}
+
+async function restorePreviousManifest(
+  directory: string,
+  previousManifestText: string | undefined,
+): Promise<void> {
+  const manifestPath = join(directory, 'index.json');
+  if (previousManifestText === undefined) {
+    await rm(manifestPath, { force: true });
+    return;
+  }
+
+  const temporaryPath = join(directory, `.index-${randomUUID()}.tmp`);
+  const handle = await open(temporaryPath, 'wx', 0o600);
+  try {
+    await handle.writeFile(previousManifestText, 'utf8');
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
   await rename(temporaryPath, manifestPath);
 }
 
@@ -220,11 +254,22 @@ async function publishGeneration(
   throwIfAborted(signal);
 
   const manifestPath = join(directory, 'index.json');
+  let previousManifestText: string | undefined;
   try {
-    await readManifest(manifestPath);
+    const contents = await readFile(manifestPath, 'utf8');
+    parseManifest(contents);
+    previousManifestText = contents;
   } catch (cause) {
-    if (!(cause instanceof LanceDbIssue) || cause.unavailable !== 'not_ingested') {
+    if (cause instanceof LanceDbIssue) {
       throw cause;
+    }
+    if (!(
+      typeof cause === 'object' &&
+      cause !== null &&
+      'code' in cause &&
+      cause.code === 'ENOENT'
+    )) {
+      throw new LanceDbIssue('database_error');
     }
   }
 
@@ -287,7 +332,16 @@ async function publishGeneration(
       vectorDimensions,
       chunkCount: chunks.length,
     };
-    await writeManifestAtomically(directory, manifest);
+    await writeManifestAtomically(directory, manifest, signal);
+    if (signal?.aborted) {
+      try {
+        await restorePreviousManifest(directory, previousManifestText);
+      } catch {
+        stagedTableName = undefined;
+        throw new LanceDbIssue('database_error');
+      }
+      throwIfAborted(signal);
+    }
     stagedTableName = undefined;
 
     throwIfAborted(signal);

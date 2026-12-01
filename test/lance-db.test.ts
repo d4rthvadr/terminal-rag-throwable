@@ -2,7 +2,28 @@ import { chmod, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Cause, Effect, Exit } from 'effect';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+const manifestCommit = vi.hoisted(() => ({
+  abortAfterIndexRename: undefined as AbortController | undefined,
+}));
+
+vi.mock('node:fs/promises', async () => {
+  const actual = await vi.importActual('node:fs/promises');
+  const renameFile = actual.rename as (from: string, to: string) => Promise<void>;
+  return {
+    ...actual,
+    rename: async (from: string, to: string) => {
+      const renamed = await renameFile(from, to);
+      const controller = manifestCommit.abortAfterIndexRename;
+      if (controller && to.endsWith('index.json')) {
+        manifestCommit.abortAfterIndexRename = undefined;
+        controller.abort();
+      }
+      return renamed;
+    },
+  };
+});
 import {
   IndexPersistenceFailure,
   IndexUnavailable,
@@ -247,6 +268,49 @@ describe('LanceDB index generations', () => {
         },
       ]);
     } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('restores the active generation when publish is aborted after the manifest rename', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'terminal-rag-lance-'));
+    try {
+      const store = makeIndexStore(directory);
+      await Effect.runPromise(store.publishGeneration(firstGeneration));
+
+      const controller = new AbortController();
+      manifestCommit.abortAfterIndexRename = controller;
+      const interrupted = await Effect.runPromiseExit(
+        store.publishGeneration([
+          {
+            relativePath: 'replacement.md',
+            text: 'should not become active',
+            chunkOrdinal: 0,
+            vector: [1, 0],
+          },
+        ]),
+        { signal: controller.signal },
+      );
+
+      expect(Exit.isFailure(interrupted)).toBe(true);
+      if (Exit.isFailure(interrupted)) {
+        expect(Cause.hasInterruptsOnly(interrupted.cause)).toBe(true);
+      }
+
+      await expect(Effect.runPromise(makeIndexStore(directory).search([1, 0]))).resolves.toEqual([
+        {
+          text: 'a known fact',
+          sourcePath: 'notes/guide.md',
+          chunkOrdinal: 0,
+        },
+        {
+          text: 'another fact',
+          sourcePath: 'notes/other.txt',
+          chunkOrdinal: 0,
+        },
+      ]);
+    } finally {
+      manifestCommit.abortAfterIndexRename = undefined;
       await rm(directory, { recursive: true, force: true });
     }
   });

@@ -1,6 +1,6 @@
 # Terminal RAG MVP
 
-Status: Needs Verification
+Status: Done
 Type: Feature
 Severity: Low
 Rigor: Fast — a single-user local CLI with one explicit hosted inference boundary and a recoverable local index.
@@ -185,14 +185,14 @@ The Delivery Operator checks the record against the final diff and raw validatio
 
 ## Issue Completion Record
 
-- **Status:** Needs Verification — 2026-12-01. Later behavior changes invalidated the RA pass on `09fe018`.
-- **Candidate / last behavior-changing commit:** `b799581` on `feat/01-terminal-rag-mvp` (base `788b438`). Includes `03195f2` (publish-cancel rollback) and `b799581` (silent generation `onError`, absorbed ingest/lock writes). Current-head re-review is still required.
+- **Status:** Done — 2026-12-01
+- **Candidate / last behavior-changing reviewed commit:** `b799581` on `feat/01-terminal-rag-mvp` (base `788b438`). Includes `03195f2` (publish-cancel rollback) and `b799581` (silent generation `onError`, absorbed ingest/lock writes). Independent review of both fixes was clean. Later commits through this record are issue text only.
 - **Surfaces:** `package.json`, lockfile, tsconfig/eslint/prettier, `src/cli.ts`, `src/config.ts`, `src/runtime.ts`, `src/rag/*`, `src/adapters/*`, `test/*`, `.gitignore`, `README.md`, `AGENT.md`, `runtime-acceptance/`.
 - **Local checks (arm64 Node 24.22.3):** `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test` (42 passed), `pnpm build` — green on `b799581`.
-- **Traceability:** AC-1…AC-8 covered by the ledger’s named unit tests under mocked provider / temp LanceDB. AC-9 is not satisfied until RA-1…RA-3 are rerun on `b799581`.
+- **Traceability:** AC-1…AC-8 covered by the ledger’s named unit tests under mocked provider / temp LanceDB. AC-9 satisfied by RA-1…RA-3 Pass on `b799581` below.
 - **Self-review:** Review findings F1–F4 fixed. CodeRabbit CR1 fixed (`test/terminal-output.test.ts`). Residual deferred: document-reader TOCTOU under concurrent writers in the ingest tree (difficult; local single-user CLI).
 - **Runbook:** [`runtime-acceptance/01-feat-terminal-rag-mvp.md`](../runtime-acceptance/01-feat-terminal-rag-mvp.md)
-- **Boundary:** issue evidence complete for Done; PR publish/merge remain human-gated unless explicitly authorized.
+- **Boundary:** issue evidence is complete for Done. Merge of PR #1 is the remaining delivery step. Post-merge human review stays enrolled.
 
 ### Runtime Acceptance
 
@@ -201,4 +201,4 @@ The Delivery Operator checks the record against the final diff and raw validatio
 - **RA-2 — Persistence and abstention:** Pass — fresh process retrieved the indexed fact; absent-fact question abstained rather than inventing.
 - **RA-3 — Provider failure:** Pass — invalid non-secret token → non-zero exit, sanitized stderr, no token/request content leaked.
 - **Cleanup:** confirm temporary fixture and temporary `.rag-data` removed after this rerun.
-- **Note:** RA-1…RA-3 passed on `09fe018` and are stale after `b799581`. Rerun all three against `b799581` before returning to Done.
+- **Note:** Operator reported RA-1…RA-3 Pass on `b799581` on 2026-12-01. The earlier pass on `09fe018` is superseded. Any later behavior-changing commit invalidates this pass.
